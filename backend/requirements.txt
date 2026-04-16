@@ -1,0 +1,11 @@
+fastapi>=0.104.0
+uvicorn[standard]>=0.24.0
+sqlalchemy>=2.0.0
+yfinance>=0.2.31
+pandas>=2.0.0
+# pandas-ta (optional — indicators are implemented in pure pandas as fallback)
+vaderSentiment>=3.3.2
+apscheduler>=3.10.0
+httpx>=0.25.0
+pydantic>=2.0.0
+pydantic-settings>=2.0.0
