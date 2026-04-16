@@ -33,19 +33,28 @@ def get_raw_news(symbol: str = settings.SYMBOL) -> list[dict]:
 
         results = []
         for item in news_list:
-            ts = item.get("providerPublishTime", 0)
-            if isinstance(ts, int) and ts > 0:
-                pub_date = datetime.utcfromtimestamp(ts)
-            else:
+            # New yfinance format: nested content dict
+            content = item.get("content", item)
+            title = content.get("title", "")
+            desc = content.get("summary", "") or content.get("description", "")
+            provider = content.get("provider", {})
+            source = provider.get("displayName", "")
+            url_obj = content.get("canonicalUrl", content.get("clickThroughUrl", {}))
+            url = url_obj.get("url", "") if isinstance(url_obj, dict) else url_obj
+            
+            pub_date_str = content.get("pubDate", "")
+            try:
+                pub_date = datetime.fromisoformat(pub_date_str.replace("Z", "+00:00")) if pub_date_str else datetime.utcnow()
+            except Exception:
                 pub_date = datetime.utcnow()
 
             results.append({
                 "symbol": symbol,
                 "date": pub_date,
-                "title": item.get("title", ""),
-                "source": item.get("publisher", ""),
-                "url": item.get("link", ""),
-                "content": item.get("summary", ""),
+                "title": title,
+                "source": source,
+                "url": url,
+                "content": desc,
                 "sentiment_score": None,
                 "impact_score": None,
             })

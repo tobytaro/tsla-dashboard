@@ -107,6 +107,14 @@ def get_latest_price(symbol: str = settings.SYMBOL) -> Optional[dict]:
 
         if row:
             result = row.to_dict()
+            # Fetch previous close for change calculation
+            prev = db.query(Price).filter(
+                Price.symbol == symbol, Price.date < row.date
+            ).order_by(Price.date.desc()).first()
+            if prev:
+                result["previousClose"] = prev.close
+                result["change"] = round(result["close"] - prev.close, 2)
+                result["changePercent"] = round((result["change"] / prev.close) * 100, 2)
             _set_cache(cache_key, [result], ttl=60)  # 1 min for latest
             return result
 
