@@ -20,20 +20,27 @@ export default function Financials() {
         ])
         // Parse the financial data from the API
         const incomeData = incomeRes.data.data || []
-        const parsed = incomeData.map((item: any) => {
-          const d = item.data || {}
-          return {
-            period: item.period || 'N/A',
-            totalRevenue: d['Total Revenue'] || 0,
-            grossProfit: d['Gross Profit'] || 0,
-            operatingIncome: d['Operating Income'] || 0,
-            netIncome: d['Net Income'] || 0,
-            dilutedEPS: d['Diluted EPS'] || 0,
-          }
-        })
+        const parsed = incomeData
+          .map((item: any) => {
+            const d = item.data || {}
+            const totalRevenue = d['Total Revenue'] || 0
+            return {
+              period: item.period || 'N/A',
+              quarter: d['_quarter'] || '',
+              date: d['_date'] || '',
+              totalRevenue,
+              grossProfit: d['Gross Profit'] || 0,
+              operatingIncome: d['Operating Income'] || 0,
+              netIncome: d['Net Income'] || 0,
+              dilutedEPS: d['Diluted EPS'] || 0,
+            }
+          })
+          .filter(p => p.totalRevenue > 0) // Filter out incomplete quarters
+          .sort((a, b) => (a.date || '').localeCompare(b.date || '')) // Sort ascending by date
         // Format for display (convert to billions for readability)
         const formatted = parsed.map(f => ({
-          period: f.period,
+          quarter: f.quarter || f.period,
+          date: f.date,
           revenueB: (f.totalRevenue / 1e9).toFixed(1),
           netIncomeB: (f.netIncome / 1e9).toFixed(1),
           grossProfitB: (f.grossProfit / 1e9).toFixed(1),
@@ -41,7 +48,7 @@ export default function Financials() {
           dilutedEPS: f.dilatedEPS,
           grossMargin: f.totalRevenue > 0 ? ((f.grossProfit / f.totalRevenue) * 100).toFixed(1) : '0',
           netMargin: f.totalRevenue > 0 ? ((f.netIncome / f.totalRevenue) * 100).toFixed(1) : '0',
-        })).slice(0, 8) // Last 8 quarters
+        })).slice(-8) // Last 8 quarters
 
         setFinancials(formatted)
       } catch (e) {
@@ -58,7 +65,7 @@ export default function Financials() {
   const revenueOption = {
     backgroundColor: 'transparent',
     grid: { left: 60, right: 20, top: 20, bottom: 40 },
-    xAxis: { type: 'category', data: financials.map(f => f.period), axisLabel: { color: '#9ca3af', rotate: 20 } },
+    xAxis: { type: 'category', data: financials.map(f => f.quarter), axisLabel: { color: '#9ca3af', rotate: 20 } },
     yAxis: { type: 'value', axisLabel: { formatter: '${value}B', color: '#9ca3af' }, splitLine: { lineStyle: { color: '#2a2d3e' } } },
     tooltip: { trigger: 'axis' },
     series: [{
@@ -71,7 +78,7 @@ export default function Financials() {
   const marginOption = {
     backgroundColor: 'transparent',
     grid: { left: 50, right: 20, top: 20, bottom: 40 },
-    xAxis: { type: 'category', data: financials.map(f => f.period), axisLabel: { color: '#9ca3af', rotate: 20 } },
+    xAxis: { type: 'category', data: financials.map(f => f.quarter), axisLabel: { color: '#9ca3af', rotate: 20 } },
     yAxis: { type: 'value', axisLabel: { formatter: '{value}%', color: '#9ca3af' }, splitLine: { lineStyle: { color: '#2a2d3e' } } },
     tooltip: { trigger: 'axis' },
     series: [
@@ -127,7 +134,7 @@ export default function Financials() {
             <tbody>
               {financials.map((f, i) => (
                 <tr key={i} className="border-b border-dark-border/50 hover:bg-dark-border/30 transition-colors">
-                  <td className="p-3 font-medium text-white">{f.period}</td>
+                  <td className="p-3 font-medium text-white">{f.quarter}</td>
                   <td className="p-3 text-right">${f.revenueB}B</td>
                   <td className="p-3 text-right">${f.netIncomeB}B</td>
                   <td className="p-3 text-right text-success">{f.grossMargin}%</td>

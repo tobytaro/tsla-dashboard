@@ -50,19 +50,28 @@ def _serialize_financials(raw) -> list[dict]:
     return result
 
 
-def fetch_and_store(symbol: str = settings.SYMBOL):
+def fetch_and_store(symbol: str = settings.SYMBOL, quarterly: bool = True):
     """Fetch all financial reports and store in DB."""
     ticker = yf.Ticker(symbol)
 
     db = SessionLocal()
     try:
-        report_map = {
-            "income": ticker.income_stmt,
-            "balance": ticker.balance_sheet,
-            "cashflow": ticker.cash_flow,
-        }
+        if quarterly:
+            report_map = {
+                "income": ticker.quarterly_income_stmt,
+                "balance": ticker.quarterly_balance_sheet,
+                "cashflow": ticker.quarterly_cash_flow,
+            }
+        else:
+            report_map = {
+                "income": ticker.income_stmt,
+                "balance": ticker.balance_sheet,
+                "cashflow": ticker.cash_flow,
+            }
 
         for report_type, df in report_map.items():
+            if df is None or df.empty:
+                continue
             # Delete existing records for this symbol/report_type
             db.query(Financial).filter(
                 Financial.symbol == symbol,
@@ -70,8 +79,17 @@ def fetch_and_store(symbol: str = settings.SYMBOL):
             ).delete(synchronize_session=False)
 
             data = _serialize_financials(df)
-            for item in data:
+            for i, item in enumerate(data):
                 period = item.pop("period", "N/A")
+                # Add quarter label for income data
+                if report_type == "income":
+                    try:
+                        dt = datetime.strptime(period.split(" ")[0], "%Y-%m-%d")
+                        q = (dt.month - 1) // 3 + 1
+                        item["_quarter"] = f"Q{q} {dt.year}"
+                        item["_date"] = dt.strftime("%Y-%m-%d")
+                    except Exception:
+                        pass
                 record = Financial(
                     symbol=symbol,
                     period=period,
@@ -100,7 +118,7 @@ def get_financials(symbol: str = settings.SYMBOL, report_type: str = "income") -
         ).all()
 
         if not rows:
-            fetch_and_store(symbol)
+            fetch_and_store(symbol, quarterly=True)
             rows = db.query(Financial).filter(
                 Financial.symbol == symbol,
                 Financial.report_type == report_type,
